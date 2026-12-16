@@ -16,7 +16,8 @@ interface CprWindow {
   windowSeconds: number | null
   usedPercent: number | null
   limitReached: boolean
-  resetAt: string | null
+  resetAt?: string | null
+  resetAtDisplay?: string | null
 }
 
 interface CprAccount {
@@ -45,14 +46,18 @@ interface CprResetCredits {
 }
 
 function parseQuota(account: CprAccount): QuotaResult {
-  const { credits, windows } = account.quota
+  const { credits, windows, refreshedAt } = account.quota
+  // CPR 的重置时间是服务器当地时间，沿用同一份配额快照的时区偏移。
+  const offset = refreshedAt?.match(/Z$|[+-]\d{2}:\d{2}$/)?.[0] ?? ''
   const balance = credits?.balance?.trim()
   const limits = windows.map(window => {
     const label = window.accountWide && window.windowSeconds ? WINDOW_LABELS[window.windowSeconds] : null
     const percent = window.usedPercent == null
       ? (window.limitReached ? 0 : null)
       : Math.max(0, Math.min(100, 100 - window.usedPercent))
-    return { key: window.key, model: label || window.labelDisplay || window.key, percent, resetTime: window.resetAt }
+    const display = window.resetAtDisplay
+    const resetTime = window.resetAt || (display && display !== '—' ? display.replace(' ', 'T') + offset : null)
+    return { key: window.key, model: label || window.labelDisplay || window.key, percent, resetTime }
   })
   return {
     type: PROVIDERS[account.provider] || account.provider,
